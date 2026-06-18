@@ -34,6 +34,23 @@ export interface MemoryScene {
   memoryNodes: MemoryNode[];
 }
 
+export type ShareCodeStatus = 'valid' | 'not_found' | 'expired' | 'revoked';
+
+export interface ShareCodeValidationResult {
+  status: ShareCodeStatus;
+  palaceId?: string;
+  message: string;
+}
+
+export interface VisitorAccessRecord {
+  id: string;
+  palaceId: string;
+  visitorName: string;
+  shareCode: string;
+  accessedAt: number;
+  duration: number;
+}
+
 export interface MemoryPalace {
   id: string;
   name: string;
@@ -43,6 +60,8 @@ export interface MemoryPalace {
   createdAt: number;
   isShared: boolean;
   shareCode?: string;
+  shareCodeExpiresAt?: number;
+  shareCodeRevoked?: boolean;
 }
 
 export interface UserSettings {

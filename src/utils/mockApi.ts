@@ -1,5 +1,5 @@
 import localforage from 'localforage';
-import type { DriftBottle, MemoryPalace, EmotionType, MemoryScene, MemoryNode } from '@/types';
+import type { DriftBottle, MemoryPalace, EmotionType, MemoryScene, MemoryNode, ShareCodeValidationResult, VisitorAccessRecord } from '@/types';
 
 const ANONYMOUS_NAMES = [
   '来自海边的朋友',
@@ -310,6 +310,100 @@ export async function sharePalace(id: string): Promise<string> {
   const shareCode = Math.random().toString(36).substr(2, 8).toUpperCase();
   palace.isShared = true;
   palace.shareCode = shareCode;
+  palace.shareCodeExpiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
+  palace.shareCodeRevoked = false;
   await localforage.setItem('memory-palaces', list);
   return shareCode;
+}
+
+export async function validateShareCode(code: string): Promise<ShareCodeValidationResult> {
+  await delay(400);
+  const list = (await localforage.getItem<MemoryPalace[]>('memory-palaces')) || [];
+  const palace = list.find((p) => p.shareCode === code);
+
+  if (!palace) {
+    return {
+      status: 'not_found',
+      message: '分享码不存在，请检查后重新输入。你可以向家人确认正确的分享码。',
+    };
+  }
+
+  if (palace.shareCodeRevoked) {
+    return {
+      status: 'revoked',
+      message: '此分享链接已被撤销，无法继续访问。请联系宫殿主人重新获取分享码。',
+    };
+  }
+
+  if (palace.shareCodeExpiresAt && Date.now() > palace.shareCodeExpiresAt) {
+    return {
+      status: 'expired',
+      message: '此分享码已过期，分享码有效期为7天。请联系宫殿主人重新分享。',
+    };
+  }
+
+  return {
+    status: 'valid',
+    palaceId: palace.id,
+    message: '验证成功，正在进入记忆宫殿…',
+  };
+}
+
+export async function revokeShareCode(palaceId: string): Promise<boolean> {
+  const list = (await localforage.getItem<MemoryPalace[]>('memory-palaces')) || [];
+  const palace = list.find((p) => p.id === palaceId);
+  if (!palace) return false;
+  palace.shareCodeRevoked = true;
+  await localforage.setItem('memory-palaces', list);
+  return true;
+}
+
+const VISITOR_NAMES = [
+  '温暖的家人',
+  '关爱的亲友',
+  '远方的思念',
+  '贴心的伴侣',
+  '牵挂的儿孙',
+  '深情的故人',
+];
+
+export async function recordVisitorAccess(palaceId: string, shareCode: string): Promise<VisitorAccessRecord> {
+  await delay(100);
+  const record: VisitorAccessRecord = {
+    id: randomId(),
+    palaceId,
+    visitorName: randomChoice(VISITOR_NAMES),
+    shareCode,
+    accessedAt: Date.now(),
+    duration: 0,
+  };
+  const records = (await localforage.getItem<VisitorAccessRecord[]>('visitor-access-records')) || [];
+  records.unshift(record);
+  await localforage.setItem('visitor-access-records', records);
+  return record;
+}
+
+export async function updateVisitorAccessDuration(recordId: string, duration: number): Promise<void> {
+  const records = (await localforage.getItem<VisitorAccessRecord[]>('visitor-access-records')) || [];
+  const record = records.find((r) => r.id === recordId);
+  if (record) {
+    record.duration = duration;
+    await localforage.setItem('visitor-access-records', records);
+  }
+}
+
+export async function getVisitorAccessRecords(palaceId: string): Promise<VisitorAccessRecord[]> {
+  await delay(200);
+  const records = (await localforage.getItem<VisitorAccessRecord[]>('visitor-access-records')) || [];
+  return records.filter((r) => r.palaceId === palaceId).slice(0, 10);
+}
+
+export async function getPalaceByShareCode(code: string): Promise<MemoryPalace | null> {
+  await delay(300);
+  const list = (await localforage.getItem<MemoryPalace[]>('memory-palaces')) || [];
+  const palace = list.find((p) => p.shareCode === code);
+  if (palace) {
+    return rehydrateMemoryPalace(palace);
+  }
+  return null;
 }

@@ -6,6 +6,7 @@ import MemoryPalace from '@/pages/MemoryPalace';
 import MemoryPalaceExplore from '@/pages/MemoryPalaceExplore';
 import DriftBottle from '@/pages/DriftBottle';
 import Settings from '@/pages/Settings';
+import PalaceVisitor from '@/pages/PalaceVisitor';
 
 export default function App() {
   return (
@@ -18,6 +19,7 @@ export default function App() {
         <Route path="/memory-palace/:id" element={<MemoryPalaceExplore />} />
         <Route path="/drift-bottle" element={<DriftBottle />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/visitor" element={<PalaceVisitor />} />
       </Routes>
     </Router>
   );

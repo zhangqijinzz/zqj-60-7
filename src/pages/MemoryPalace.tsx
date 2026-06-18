@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Share2, Castle, Clock, Sparkles, Wand2, Copy, Check } from 'lucide-react';
+import { ArrowLeft, Share2, Castle, Clock, Sparkles, Wand2, Copy, Check, Eye, ShieldOff, Users } from 'lucide-react';
 import { AuroraBackground } from '@/components/common/AuroraBackground';
 import { VoiceRecorder } from '@/components/common/VoiceRecorder';
 import {
@@ -9,9 +9,11 @@ import {
   createMemoryPalace,
   listMemoryPalaces,
   sharePalace,
+  revokeShareCode,
   saveAudioBlob,
+  getVisitorAccessRecords,
 } from '@/utils/mockApi';
-import type { MemoryPalace } from '@/types';
+import type { MemoryPalace, VisitorAccessRecord } from '@/types';
 import { cn } from '@/lib/utils';
 
 const GENERATION_STEPS = [
@@ -33,28 +35,70 @@ function truncate(text: string, maxLen: number): string {
   return text.slice(0, maxLen) + '…';
 }
 
+function formatRelativeTime(timestamp: number): string {
+  const diff = Date.now() - timestamp;
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 1) return '刚刚';
+  if (minutes < 60) return `${minutes}分钟前`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}小时前`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}天前`;
+  return formatDate(timestamp);
+}
+
+function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${seconds}秒`;
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  if (m < 60) return `${m}分${s > 0 ? s + '秒' : ''}`;
+  const h = Math.floor(m / 60);
+  return `${h}小时${m % 60}分`;
+}
+
 interface PalaceCardProps {
   palace: MemoryPalace;
   index: number;
   onEnter: (id: string) => void;
   onShare: (id: string) => void;
+  onRevoke: (id: string) => void;
 }
 
-function PalaceCard({ palace, index, onEnter, onShare }: PalaceCardProps) {
+function PalaceCard({ palace, index, onEnter, onShare, onRevoke }: PalaceCardProps) {
   const [copied, setCopied] = useState(false);
+  const [accessRecords, setAccessRecords] = useState<VisitorAccessRecord[]>([]);
+  const [showRecords, setShowRecords] = useState(false);
+
+  useEffect(() => {
+    if (palace.isShared) {
+      getVisitorAccessRecords(palace.id).then(setAccessRecords);
+    }
+  }, [palace.id, palace.isShared]);
 
   const handleShare = async (e: React.MouseEvent) => {
     e.stopPropagation();
     const code = await sharePalace(palace.id);
     if (code) {
       try {
-        await navigator.clipboard.writeText(code);
+        const visitorUrl = `${window.location.origin}/visitor?code=${code}`;
+        await navigator.clipboard.writeText(visitorUrl);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       } catch {
         onShare(palace.id);
       }
     }
+  };
+
+  const handleRevoke = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    await revokeShareCode(palace.id);
+    onRevoke(palace.id);
+  };
+
+  const handleToggleRecords = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setShowRecords(!showRecords);
   };
 
   return (
@@ -81,19 +125,43 @@ function PalaceCard({ palace, index, onEnter, onShare }: PalaceCardProps) {
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400/30 to-orange-500/30 border border-amber-400/30 flex items-center justify-center">
             <Castle className="w-6 h-6 text-amber-200" />
           </div>
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={handleShare}
-            className={cn(
-              'w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300',
-              copied
-                ? 'bg-emerald-500/30 border border-emerald-400/40 text-emerald-200'
-                : 'bg-white/5 border border-white/10 text-white/60 hover:bg-white/10 hover:text-white/90 hover:border-white/20'
+          <div className="flex items-center gap-2">
+            {palace.isShared && accessRecords.length > 0 && (
+              <motion.button
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={handleToggleRecords}
+                className="w-10 h-10 rounded-full flex items-center justify-center bg-white/5 border border-white/10 text-white/60 hover:bg-white/10 hover:text-white/90 hover:border-white/20 transition-all"
+                title="查看访客记录"
+              >
+                <Users className="w-4 h-4" />
+              </motion.button>
             )}
-          >
-            {copied ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
-          </motion.button>
+            {palace.isShared && (
+              <motion.button
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={handleRevoke}
+                className="w-10 h-10 rounded-full flex items-center justify-center bg-white/5 border border-white/10 text-white/60 hover:bg-red-500/20 hover:text-red-300 hover:border-red-400/30 transition-all"
+                title="撤销分享"
+              >
+                <ShieldOff className="w-4 h-4" />
+              </motion.button>
+            )}
+            <motion.button
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={handleShare}
+              className={cn(
+                'w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300',
+                copied
+                  ? 'bg-emerald-500/30 border border-emerald-400/40 text-emerald-200'
+                  : 'bg-white/5 border border-white/10 text-white/60 hover:bg-white/10 hover:text-white/90 hover:border-white/20'
+              )}
+            >
+              {copied ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
+            </motion.button>
+          </div>
         </div>
 
         <h3 className="text-xl font-bold text-white/90 mb-2 group-hover:text-white transition-colors">
@@ -115,7 +183,55 @@ function PalaceCard({ palace, index, onEnter, onShare }: PalaceCardProps) {
               <span>已分享</span>
             </div>
           )}
+          {palace.isShared && accessRecords.length > 0 && (
+            <div className="flex items-center gap-1.5 text-amber-300/60 text-xs">
+              <Eye className="w-3.5 h-3.5" />
+              <span>{accessRecords.length}次访问</span>
+            </div>
+          )}
         </div>
+
+        <AnimatePresence>
+          {showRecords && accessRecords.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="mt-4 overflow-hidden"
+            >
+              <div className="pt-4 border-t border-white/10">
+                <p className="text-white/50 text-xs mb-3 flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5" />
+                  最近访问
+                </p>
+                <div className="space-y-2">
+                  {accessRecords.slice(0, 5).map((record) => (
+                    <div key={record.id} className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/5">
+                      <div className="flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-full bg-gradient-to-br from-amber-400/30 to-rose-400/30 flex items-center justify-center">
+                          <span className="text-amber-200 text-[10px] font-medium">
+                            {record.visitorName.charAt(0)}
+                          </span>
+                        </div>
+                        <span className="text-white/70 text-xs">{record.visitorName}</span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        {record.duration > 0 && (
+                          <span className="text-white/40 text-[10px]">
+                            {formatDuration(record.duration)}
+                          </span>
+                        )}
+                        <span className="text-white/40 text-[10px]">
+                          {formatRelativeTime(record.accessedAt)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </motion.div>
   );
@@ -245,7 +361,7 @@ export default function MemoryPalacePage() {
 
   const handleRecordingComplete = async (
     blob: Blob,
-    duration: number,
+    _duration: number,
     transcript?: string
   ) => {
     const description =
@@ -253,7 +369,7 @@ export default function MemoryPalacePage() {
         ? transcript
         : '一段珍贵的语音记忆';
 
-    const palaceId = `palace-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const palaceId = `palace-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
     const voiceBlobUrl = await saveAudioBlob(palaceId, blob);
 
     setIsGenerating(true);
@@ -300,10 +416,22 @@ export default function MemoryPalacePage() {
   const handleShare = async (id: string) => {
     const code = await sharePalace(id);
     if (code) {
-      setShareToast(`分享码已生成：${code}`);
+      try {
+        const visitorUrl = `${window.location.origin}/visitor?code=${code}`;
+        await navigator.clipboard.writeText(visitorUrl);
+      } catch {
+      }
+      setShareToast(`已复制访客链接，家人可直接打开浏览`);
       await loadPalaces();
       setTimeout(() => setShareToast(null), 3000);
     }
+  };
+
+  const handleRevoke = async (id: string) => {
+    await revokeShareCode(id);
+    await loadPalaces();
+    setShareToast('分享链接已撤销，访客将无法继续访问');
+    setTimeout(() => setShareToast(null), 3000);
   };
 
   return (
@@ -484,6 +612,7 @@ export default function MemoryPalacePage() {
                           index={i}
                           onEnter={handleEnterPalace}
                           onShare={handleShare}
+                          onRevoke={handleRevoke}
                         />
                       ))}
                     </motion.div>
