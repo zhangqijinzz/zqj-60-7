@@ -687,11 +687,13 @@ export default function PalaceVisitorPage() {
   const [visitorId] = useState(generateVisitorId);
   const [accessRecordId, setAccessRecordId] = useState('');
   const [autoValidating, setAutoValidating] = useState(false);
+  const hasTriedAutoValidate = useRef(false);
 
   const codeParam = searchParams.get('code');
 
   useEffect(() => {
-    if (codeParam && !palace && !autoValidating) {
+    if (codeParam && !palace && !hasTriedAutoValidate.current) {
+      hasTriedAutoValidate.current = true;
       setAutoValidating(true);
       const autoValidate = async () => {
         const trimmed = codeParam.toUpperCase();
@@ -710,7 +712,7 @@ export default function PalaceVisitorPage() {
       };
       autoValidate();
     }
-  }, [codeParam, palace, autoValidating]);
+  }, [codeParam, palace]);
 
   const handleValidated = useCallback(async (loadedPalace: MemoryPalaceType, code: string) => {
     const record = await recordVisitorAccess(loadedPalace.id, code);

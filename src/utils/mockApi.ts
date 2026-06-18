@@ -44,7 +44,7 @@ export async function getAudioBlobUrl(blobRef: string): Promise<string> {
 }
 
 function randomId() {
-  return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
 }
 
 function randomChoice<T>(arr: T[]): T {
@@ -307,7 +307,7 @@ export async function sharePalace(id: string): Promise<string> {
   const list = (await localforage.getItem<MemoryPalace[]>('memory-palaces')) || [];
   const palace = list.find((p) => p.id === id);
   if (!palace) return '';
-  const shareCode = Math.random().toString(36).substr(2, 8).toUpperCase();
+  const shareCode = Math.random().toString(36).substring(2, 10).toUpperCase();
   palace.isShared = true;
   palace.shareCode = shareCode;
   palace.shareCodeExpiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
@@ -354,6 +354,8 @@ export async function revokeShareCode(palaceId: string): Promise<boolean> {
   const palace = list.find((p) => p.id === palaceId);
   if (!palace) return false;
   palace.shareCodeRevoked = true;
+  palace.isShared = false;
+  palace.shareCode = undefined;
   await localforage.setItem('memory-palaces', list);
   return true;
 }

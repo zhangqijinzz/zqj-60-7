@@ -79,12 +79,16 @@ function PalaceCard({ palace, index, onEnter, onShare, onRevoke }: PalaceCardPro
     e.stopPropagation();
     const code = await sharePalace(palace.id);
     if (code) {
+      let copied = false;
       try {
         const visitorUrl = `${window.location.origin}/visitor?code=${code}`;
         await navigator.clipboard.writeText(visitorUrl);
+        copied = true;
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       } catch {
+      }
+      if (!copied) {
         onShare(palace.id);
       }
     }
@@ -416,12 +420,18 @@ export default function MemoryPalacePage() {
   const handleShare = async (id: string) => {
     const code = await sharePalace(id);
     if (code) {
+      let copied = false;
       try {
         const visitorUrl = `${window.location.origin}/visitor?code=${code}`;
         await navigator.clipboard.writeText(visitorUrl);
+        copied = true;
       } catch {
       }
-      setShareToast(`已复制访客链接，家人可直接打开浏览`);
+      if (copied) {
+        setShareToast(`已复制访客链接，家人可直接打开浏览`);
+      } else {
+        setShareToast(`分享码已生成：${code}，请手动复制`);
+      }
       await loadPalaces();
       setTimeout(() => setShareToast(null), 3000);
     }
